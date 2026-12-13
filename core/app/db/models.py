@@ -71,6 +71,8 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text)
     # файл, из которого взят текст сообщения (если требования пришли файлом)
     file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id"), default=None)
+    reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"), default=None)
+    analysis_trace: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
 
     chat: Mapped[Chat] = relationship(back_populates="messages")

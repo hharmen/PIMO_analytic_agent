@@ -47,6 +47,16 @@ def test_unreachable_goal(model):
     assert check_behavior(model).status == Status.PROPERTY_VIOLATED
 
 
+def test_optional_artifacts_capture_compiled_files(model):
+    result = check_behavior(model, include_artifacts=True)
+    assert result.status == Status.PROPERTY_HOLDS
+    artifacts = result.results[0].artifacts
+    assert artifacts.tlc_started is True
+    assert "Advance ==" in artifacts.tla
+    assert "INVARIANT Prop_Safe" in artifacts.config
+    assert check_behavior(model).results[0].artifacts is None
+
+
 @pytest.mark.parametrize("normal_end", [False, True])
 def test_deadlock_and_normal_termination(model, normal_end):
     prop = {"id": "NoDeadlock", "type": "deadlock_free"}

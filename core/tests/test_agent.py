@@ -116,6 +116,10 @@ def test_repair_then_violation_then_explanation(fake):
     assert reply.usage == {"llm_calls": 3, "prompt_tokens": 300, "completion_tokens": 30}
 
     tool_messages = [m for m in llm.calls[-1]["messages"] if m["role"] == "tool"]
+    assert [attempt["result"]["status"] for attempt in reply.attempts] == ["MODEL_INVALID", "PROPERTY_VIOLATED"]
+    assert [attempt["tool_result"] for attempt in reply.attempts] == [
+        json.loads(message["content"]) for message in tool_messages
+    ]
     assert "initial.cancelled: Нет начального значения" in tool_messages[0]["content"]
     assert "много текста TLC" not in tool_messages[1]["content"]
     assert "Execute: status=Executed" in tool_messages[1]["content"]
@@ -155,13 +159,14 @@ def test_plain_question_without_check(fake):
 
 def test_repairs_are_limited(fake):
     llm, sent = fake(
-        [tool_call({}, f"c{i}") for i in range(4)] + [text("Не получилось построить модель")],
+        [tool_call({}, f"c{i}") for i in range(4)] + [text("<tool_call>повторный вызов</tool_call>")],
         [INVALID] * 4,
     )
     reply = service.run_agent([{"role": "user", "content": "что-то"}])
     assert len(sent) == service.MAX_REPAIRS + 1
     assert llm.calls[-1]["tool_choice"] == "none"
     assert reply.check_result["status"] == "MODEL_INVALID"
+    assert "Не удалось построить корректную модель" in reply.text
 
 
 def test_checker_down(fake):

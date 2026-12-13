@@ -14,7 +14,7 @@ def check_model(model: dict, timeout_seconds: int = 30, property_ids: list[str] 
     """
     properties = model.get("properties") if isinstance(model, dict) else None
     count = len(properties) if isinstance(properties, list) and properties else 1
-    body: dict = {"model": model, "timeout_seconds": timeout_seconds}
+    body: dict = {"model": model, "timeout_seconds": timeout_seconds, "include_artifacts": True}
     if property_ids is not None:
         body["property_ids"] = property_ids
     try:

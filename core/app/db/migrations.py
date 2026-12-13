@@ -18,6 +18,14 @@ def add_message_file_link(connection: Connection) -> None:
         connection.execute(text("ALTER TABLE messages ADD COLUMN file_id INTEGER REFERENCES files(id)"))
 
 
+def add_message_trace(connection: Connection) -> None:
+    columns = {column["name"] for column in inspect(connection).get_columns("messages")}
+    if "reply_to_id" not in columns:
+        connection.execute(text("ALTER TABLE messages ADD COLUMN reply_to_id INTEGER REFERENCES messages(id) ON DELETE SET NULL"))
+    if "analysis_trace" not in columns:
+        connection.execute(text("ALTER TABLE messages ADD COLUMN analysis_trace JSON"))
+
+
 def add_user_agent_access(connection: Connection) -> None:
     # срок доступа к агенту и лимит запросов в сутки; у существующих аккаунтов доступа нет, пока его не выдаст админ
     columns = {column["name"] for column in inspect(connection).get_columns("users")}

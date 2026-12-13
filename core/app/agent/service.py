@@ -44,6 +44,14 @@ class AgentReply:
     model: dict | None = None  # последняя модель, отправленная в checker
     check_result: dict | None = None
     usage: dict = field(default_factory=dict)  # llm_calls, prompt_tokens, completion_tokens
+    attempts: list[dict] = field(default_factory=list)
+
+
+class AgentExecutionError(RuntimeError):
+    def __init__(self, state: "_RunState"):
+        super().__init__("Агент не завершил запрос")
+        self.llm_calls = state.usage["llm_calls"]
+        self.attempts = state.attempts
 
 
 @dataclass
@@ -54,6 +62,7 @@ class _RunState:
     checker_error: str | None = None
     truncated: bool = False  # последний ответ LLM обрезан по max_tokens
     usage: dict = field(default_factory=lambda: {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0})
+    attempts: list[dict] = field(default_factory=list)
 
     @property
     def has_verdict(self) -> bool:
@@ -69,10 +78,17 @@ def run_agent(history: list[dict]) -> AgentReply:
     missing = missing_llm_settings()
     if missing:
         return AgentReply(text=f"Агент не настроен: задайте переменные окружения {', '.join(missing)}.")
+    state = _RunState()
+    try:
+        return _run_agent(history, state)
+    except Exception as exc:
+        raise AgentExecutionError(state) from exc
+
+
+def _run_agent(history: list[dict], state: _RunState) -> AgentReply:
     client = get_llm_client()
     system = SYSTEM_PROMPT if config.LLM_USE_TOOLS else SYSTEM_PROMPT + NO_TOOLS_HINT
     messages: list[dict] = [{"role": "system", "content": system}, *trim_history(history)]
-    state = _RunState()
 
     for _ in range(MAX_LLM_CALLS):
         allow_tools = config.LLM_USE_TOOLS and state.can_check
@@ -99,6 +115,8 @@ def run_agent(history: list[dict]) -> AgentReply:
             messages.append({"role": "user", "content": template.format(result=result_for_llm)})
             continue
 
+        if text.startswith("<tool_call>"):
+            text = ""
         return _finish(state, text or fallback_text(state))
 
     logger.warning("agent: превышен лимит вызовов LLM (%s)", MAX_LLM_CALLS)
@@ -113,7 +131,9 @@ def _finish(state: _RunState, text: str) -> AgentReply:
         state.usage["completion_tokens"],
         state.check_result.get("status") if state.check_result else None,
     )
-    return AgentReply(text=text, model=state.model, check_result=state.check_result, usage=state.usage)
+    return AgentReply(
+        text=text, model=state.model, check_result=state.check_result, usage=state.usage, attempts=state.attempts,
+    )
 
 
 def missing_llm_settings(names: tuple[str, ...] = ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")) -> list[str]:
@@ -215,7 +235,9 @@ def _handle_tool_call(call, state: _RunState) -> str:
 
 def _invalid(state: _RunState, message: str) -> str:
     state.invalid_count += 1
-    return json.dumps({"status": "MODEL_INVALID", "errors": [message]}, ensure_ascii=False)
+    tool_result = {"status": "MODEL_INVALID", "errors": [message]}
+    state.attempts.append({"tool_result": tool_result})
+    return json.dumps(tool_result, ensure_ascii=False)
 
 
 def _run_check(model: Any, state: _RunState) -> str:
@@ -224,12 +246,16 @@ def _run_check(model: Any, state: _RunState) -> str:
         result = check_model(model)
     except CheckerError as exc:
         state.checker_error = str(exc)
-        return json.dumps({"status": "ENGINE_ERROR", "errors": [str(exc)]}, ensure_ascii=False)
+        tool_result = {"status": "ENGINE_ERROR", "errors": [str(exc)]}
+        state.attempts.append({"model": model, "tool_result": tool_result})
+        return json.dumps(tool_result, ensure_ascii=False)
     state.model = model if isinstance(model, dict) else None
     state.check_result = result
     if result.get("status") == "MODEL_INVALID":
         state.invalid_count += 1
-    return json.dumps(compact_result(result), ensure_ascii=False)
+    tool_result = compact_result(result)
+    state.attempts.append({"model": model, "result": result, "tool_result": tool_result})
+    return json.dumps(tool_result, ensure_ascii=False)
 
 
 def compact_result(result: dict) -> dict:

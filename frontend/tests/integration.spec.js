@@ -11,6 +11,7 @@ const makeRun = (id, status = 'PROPERTY_VIOLATED') => ({
     engine: 'TLC', status, results: [{
       property_id: 'P1', property_type: 'forbidden_state', status,
       message: 'Результат проверки P1', related_requirements: ['Запрет исполнения после отмены'],
+      artifacts: status !== 'MODEL_INVALID' ? { tla: '---- MODULE Model ----', config: 'INVARIANT Prop_P1', tlc_started: true } : null,
       counterexample: status === 'PROPERTY_VIOLATED' ? { steps: [
         { number: 0, state: { status: 'Created' } },
         { number: 1, transition: 'Execute', state: { status: 'Executed', cancelled: true } },
@@ -63,11 +64,20 @@ async function mockCore(page, { authenticated = true, sendStatus, noCheck = fals
       const sent = { ...makeMessage(state.messages.length + 1, 'user', content), file: fileId ? { id: fileId, filename: `план-${fileId}.docx` } : null }
       state.messages.push(sent)
       state.chats.find((chat) => chat.id === id).title = content.slice(0, 60)
-      if (failSend) return reply({ detail: 'Агент не смог ответить. Сообщение сохранено' }, 500)
+      if (failSend) {
+        sent.analysis_trace = { llm_calls: 0, attempts: [], failed: true }
+        return reply({ detail: 'Агент не смог ответить. Сообщение сохранено' }, 500)
+      }
       const skipCheck = noCheck || state.noCheck
       const answer = makeMessage(state.messages.length + 1, 'assistant', answerText ?? (skipCheck ? 'Уточните условия отмены.' : 'Исполнение возможно после отмены.'))
+      answer.reply_to_id = sent.id
       state.messages.push(answer)
       const run = skipCheck ? null : makeRun(state.sends, state.sendStatus || sendStatus)
+      sent.analysis_trace = {
+        llm_calls: run ? 2 : 1,
+        check_run_id: run?.id ?? null,
+        attempts: run ? [{ model: run.model_json, result: run.result_json, tool_result: { status: run.status } }] : [],
+      }
       if (run) state.checks.push(run)
       return reply({ user_message: sent, assistant_message: answer, check_run: run }, 201)
     }
@@ -296,6 +306,7 @@ test('agent Markdown renders headings, tables and code safely with an opaque hea
 })
 
 test('saved chats are searchable and switching restores each independent history', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockCore(page)
   const chats = [{ id: 2, title: 'Оплата заказа', created_at: date }, { id: 1, title: 'Отмена заявки', created_at: date }]
   const histories = {
@@ -309,20 +320,40 @@ test('saved chats are searchable and switching restores each independent history
     await route.fulfill({ json: path === '/api/chats' ? chats : path.endsWith('/checks') ? [] : histories[id] })
   })
   await page.goto('/#/input')
+  const accountBar = page.locator('.account-bar')
+  const toggle = accountBar.getByRole('button', { name: 'Мои чаты', exact: true })
   const sidebar = page.getByRole('complementary', { name: 'Ваши чаты' })
+  const main = page.getByRole('main')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  const closed = await main.boundingBox()
+  await expect(sidebar).toBeHidden()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(sidebar.getByRole('button', { name: /Оплата заказа/ })).toBeVisible()
+  const panelBounds = await sidebar.boundingBox()
+  const opened = await main.boundingBox()
+  expect(panelBounds.x).toBeCloseTo(closed.x)
+  expect(opened.x).toBeGreaterThan(panelBounds.x + panelBounds.width)
+  expect(opened.x + opened.width).toBeCloseTo(closed.x + closed.width)
   await sidebar.getByRole('button', { name: /Отмена заявки/ }).click()
+  await expect(sidebar).toBeHidden()
   await expect(page.getByText('Ответ об отмене', { exact: true })).toBeVisible()
   await page.getByLabel('Продолжить диалог', { exact: true }).fill('Черновик про отмену')
+  await toggle.click()
   await sidebar.getByRole('button', { name: /Оплата заказа/ }).click()
   await expect(page.getByText('Ответ об оплате', { exact: true })).toBeVisible()
   await expect(page.getByText('Ответ об отмене', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Продолжить диалог', { exact: true })).toHaveValue('')
+  await toggle.click()
   await sidebar.getByRole('button', { name: /Отмена заявки/ }).click()
   await expect(page.getByLabel('Продолжить диалог', { exact: true })).toHaveValue('Черновик про отмену')
+  await toggle.click()
   await sidebar.getByRole('button', { name: /Оплата заказа/ }).click()
+  await expect(page.getByText('Ответ об оплате', { exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByText('Ответ об оплате', { exact: true })).toBeVisible()
+  await expect(sidebar).toBeHidden()
+  await toggle.click()
   await page.getByLabel('Поиск чатов').fill('отмена')
   await expect(sidebar.getByRole('button', { name: /Оплата заказа/ })).toHaveCount(0)
   await expect(sidebar.getByRole('button', { name: /Отмена заявки/ })).toBeVisible()
@@ -331,7 +362,12 @@ test('saved chats are searchable and switching restores each independent history
   await page.getByLabel('Поиск чатов').fill('')
   await page.getByRole('button', { name: 'Новый чат', exact: true }).click()
   await expect(page.getByLabel('Требования к системе')).toBeVisible()
+  await expect(sidebar).toBeHidden()
+  await toggle.click()
   await expect(sidebar.getByRole('button', { name: /Отмена заявки/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sidebar).toBeHidden()
+  await expect(toggle).toBeFocused()
 })
 
 test('clarification after a check never reuses the previous verdict', async ({ page }) => {
@@ -342,6 +378,17 @@ test('clarification after a check never reuses the previous verdict', async ({ p
   await page.getByLabel('Продолжить диалог', { exact: true }).fill('Какие условия нужны?')
   await page.getByRole('button', { name: 'Отправить агенту' }).click()
   await expect(page.locator('.message-preview-assistant')).toHaveCount(2)
+  const paths = page.getByRole('region', { name: 'Путь запроса' })
+  await expect(paths).toHaveCount(2)
+  await paths.first().getByRole('button', { name: /^Checker/ }).click()
+  await paths.first().getByText('Показать Model.tla', { exact: true }).click()
+  await expect(paths.first().getByText('---- MODULE Model ----', { exact: true })).toBeVisible()
+  await paths.last().getByRole('button', { name: /^TLC/ }).click()
+  await expect(paths.last().getByText('Вердикт TLC не получен.', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(paths).toHaveCount(2)
+  await paths.first().getByRole('button', { name: /^TLC/ }).click()
+  await expect(paths.first().getByRole('list', { name: 'Контрпример от TLC' }).getByRole('listitem')).toHaveCount(2)
   await openAnswer(page, 1)
   await expect(page.getByRole('heading', { name: 'Проверки этого ответа · 0' })).toBeVisible()
   await expect(page.locator('.check-run')).toHaveCount(0)
@@ -374,6 +421,7 @@ test('history remains visible during a reply and Ctrl+Enter submits once', async
 })
 
 test('long replies stay compact and chat layout works on mobile', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const fullAnswer = '## Подробный ответ\n\n' + 'Длинное объяснение требований и найденных проблем. '.repeat(200)
   await mockCore(page, { answerText: fullAnswer })
   await page.goto('/#/input')
@@ -388,7 +436,55 @@ test('long replies stay compact and chat layout works on mobile', async ({ page 
   await page.getByRole('button', { name: 'К переписке', exact: true }).click()
   await expect(page.getByLabel('Продолжить диалог', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  const timeline = page.getByRole('region', { name: 'Переписка' })
+  const before = await timeline.boundingBox()
+  await page.getByRole('button', { name: 'Мои чаты', exact: true }).click()
+  const chatPanel = page.getByRole('complementary', { name: 'Ваши чаты' })
+  await expect(chatPanel).toBeInViewport({ ratio: 1 })
+  expect(await timeline.evaluate((element) => element.getBoundingClientRect().left)).toBeGreaterThan(before.x)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.getByRole('button', { name: 'Мои чаты', exact: true }).click()
+  await expect(chatPanel).toBeHidden()
+  expect((await timeline.boundingBox()).x).toBeCloseTo(before.x)
   await page.screenshot({ path: testInfo.outputPath('mobile-messenger.png'), fullPage: true })
+})
+
+test('the chat grows with its messages and scrolls with the page', async ({ page }) => {
+  const state = await mockCore(page)
+  await page.setViewportSize({ width: 982, height: 610 })
+  state.chats.push({ id: 1, title: 'Проверка согласованной и отменённой заявки с длинным названием', created_at: date })
+  state.messages = [
+    { ...makeMessage(1, 'user', 'Заявка создаётся без согласования. После отмены отметка о согласовании сохраняется. '.repeat(4)), file: { id: 1, filename: 'Требования.docx' } },
+    makeMessage(2, 'assistant', 'Проверка нашла путь к исполнению после отмены. Отмена сохраняет согласование, которого достаточно для исполнения. '.repeat(4)),
+  ]
+  state.checks = [makeRun(1)]
+  await page.goto('/#/input')
+  const chatToggle = page.getByRole('button', { name: 'Мои чаты', exact: true })
+  await chatToggle.click()
+  const savedChat = page.getByRole('button', { name: /Проверка согласованной/ })
+  await expect(savedChat.locator('.chat-list-copy')).toHaveCSS('white-space', 'nowrap')
+  await expect(savedChat.locator('.chat-list-copy')).toHaveCSS('font-size', '13px')
+  await expect(savedChat.locator('time')).toHaveCount(0)
+  await savedChat.click()
+
+  const timeline = page.getByRole('region', { name: 'Переписка' })
+  const composer = page.getByRole('textbox', { name: 'Продолжить диалог' })
+  await expect(timeline.getByRole('article')).toHaveCount(2)
+  await timeline.evaluate((element) => { window.scrollBy(0, element.getBoundingClientRect().top - 80) })
+  for (const message of await timeline.getByRole('article').all()) {
+    await expect(message).toBeInViewport({ ratio: 1 })
+  }
+
+  state.messages = Array.from({ length: 14 }, (_, index) =>
+    makeMessage(index + 1, index % 2 === 0 ? 'user' : 'assistant', `Сообщение ${index + 1}`))
+  await chatToggle.click()
+  await page.getByRole('button', { name: 'Обновить чаты' }).click()
+  await expect(timeline.getByRole('article')).toHaveCount(14)
+  await page.keyboard.press('Escape')
+  expect(await timeline.evaluate((element) => element.scrollHeight === element.clientHeight)).toBe(true)
+  await composer.scrollIntoViewIfNeeded()
+  await expect(composer).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(610)
 })
 
 test('without agent access the request is not sent and the reason is shown', async ({ page }) => {

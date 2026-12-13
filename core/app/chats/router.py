@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.access.rules import require_agent_access
-from app.agent.service import run_agent
+from app.agent.service import AgentExecutionError, run_agent
 from app.auth.deps import get_current_user
 from app.chats.schemas import (
     ChatCreate,
@@ -104,15 +104,26 @@ def send_message(
     history = [{"role": m.role, "content": m.content} for m in chat.messages]
     try:
         reply = run_agent(history)
-    except Exception:
+    except Exception as exc:
+        user_message.analysis_trace = {
+            "failed": True,
+            "llm_calls": exc.llm_calls if isinstance(exc, AgentExecutionError) else 0,
+            "attempts": exc.attempts if isinstance(exc, AgentExecutionError) else [],
+        }
         db.commit()
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Агент не смог ответить. Сообщение сохранено")
 
-    assistant_message = Message(chat_id=chat.id, role="assistant", content=reply.text)
+    assistant_message = Message(chat_id=chat.id, role="assistant", content=reply.text, reply_to_id=user_message.id)
     db.add(assistant_message)
     run = None
     if reply.model is not None and reply.check_result is not None:
         run = _save_check_run(db, chat, reply.model, reply.check_result)
+        db.flush()
+    user_message.analysis_trace = {
+        "llm_calls": reply.usage.get("llm_calls", 0),
+        "attempts": reply.attempts,
+        "check_run_id": run.id if run else None,
+    }
     db.commit()
     return SendMessageOut(
         user_message=user_message,

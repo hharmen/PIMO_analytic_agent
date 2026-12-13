@@ -105,6 +105,7 @@ class CheckRequest(BaseModel):
     model: dict[str, Any] = Field(description="BehavioralModel, схема: GET /schema")
     property_ids: list[str] | None = Field(None, description="Какие свойства проверить. Пусто = все")
     timeout_seconds: int = Field(30, ge=1, le=300, description="Таймаут TLC на одно свойство, секунд")
+    include_artifacts: bool = False
 
 
 
@@ -138,6 +139,12 @@ class Statistics(BaseModel):
     depth: int | None = None
 
 
+class CheckArtifacts(BaseModel):
+    tla: str
+    config: str
+    tlc_started: bool = False
+
+
 class PropertyResult(BaseModel):
     """Результат проверки одного свойства."""
 
@@ -151,6 +158,7 @@ class PropertyResult(BaseModel):
     related_requirements: list[str] = Field(default_factory=list, description="source_ref связанных элементов")
     errors: list[Issue] = Field(default_factory=list, description="Проблемы модели, найденные во время прогона")
     engine_output: str | None = Field(None, description="Конец вывода TLC при ENGINE_ERROR, для отладки")
+    artifacts: CheckArtifacts | None = None
 
 
 class CheckResult(BaseModel):

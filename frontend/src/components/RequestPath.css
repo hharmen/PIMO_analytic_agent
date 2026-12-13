@@ -1,0 +1,326 @@
+.request-path {
+  min-width: 0;
+  margin-bottom: 20px;
+  padding: clamp(8px, 2vw, 14px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.report-detail > .request-path {
+  margin-top: 16px;
+}
+
+.request-path-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.request-path-heading h3,
+.request-path-detail h4,
+.request-state-path h5 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.request-path-heading label {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.request-path-heading select {
+  max-width: 100%;
+  margin-left: 4px;
+  padding: 3px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.request-pipeline ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(5px, 1.4vw, 18px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request-pipeline li {
+  position: relative;
+  min-width: 0;
+}
+
+.request-pipeline button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 1px 5px;
+  width: 100%;
+  height: 100%;
+  min-height: 48px;
+  padding: 5px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--paper);
+  text-align: left;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.request-pipeline button:hover,
+.request-pipeline button[aria-expanded='true'] {
+  border-color: var(--crimson);
+}
+
+.request-pipeline button[aria-expanded='true'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--crimson);
+}
+
+.request-pipeline strong,
+.request-pipeline small {
+  overflow-wrap: anywhere;
+}
+
+.request-pipeline strong {
+  font-size: 12px;
+}
+
+.request-pipeline small {
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.request-pipeline-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  line-height: 1;
+}
+
+.request-pipeline [data-state='done'] .request-pipeline-icon {
+  background: #e2ece2;
+  color: #355a3b;
+}
+
+.request-pipeline [data-state='error'] .request-pipeline-icon {
+  background: var(--crimson-tint);
+  color: var(--crimson);
+}
+
+.request-pipeline-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.request-pipeline li > svg {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: clamp(5px, 1.4vw, 18px);
+  height: auto;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.request-path-detail {
+  overflow-wrap: anywhere;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.request-path-detail p {
+  margin: 6px 0;
+}
+
+.request-path-message {
+  white-space: pre-wrap;
+}
+
+.request-path-property {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.request-path-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.request-path-files > details {
+  max-width: 100%;
+}
+
+.request-model-transitions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.request-model-transitions li {
+  display: grid;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 12px;
+}
+
+.request-model-transitions span {
+  color: var(--ink-soft);
+}
+
+.request-path-data {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.request-path-data summary {
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  color: var(--crimson);
+  font-weight: 600;
+}
+
+.request-path-data pre {
+  max-height: 280px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--paper);
+  white-space: pre;
+}
+
+.request-state-path {
+  margin-block: 8px;
+}
+
+.request-state-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request-state-path li {
+  position: relative;
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 12px;
+}
+
+.request-state-path li + li::before {
+  position: absolute;
+  top: 5px;
+  left: -15px;
+  color: var(--ink-soft);
+  content: '→';
+}
+
+.request-state-path dl,
+.request-state-path dd {
+  margin: 0;
+}
+
+.request-state-path dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.request-state-path dt {
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .request-pipeline.is-visible button {
+    animation: request-node-in 330ms var(--ease-out) both;
+    animation-delay: calc(var(--path-step) * 80ms);
+  }
+
+  .request-pipeline.is-visible li > svg {
+    animation: request-edge-in 190ms ease-out both;
+    animation-delay: calc(var(--path-step) * 80ms + 64ms);
+  }
+
+  .request-path-detail-content {
+    animation: request-node-in 240ms var(--ease-out) both;
+  }
+
+  .request-path-detail-content .request-state-path li {
+    animation: request-node-in 260ms var(--ease-out) both;
+    animation-delay: calc(var(--state-step) * 58ms);
+  }
+}
+
+@keyframes request-node-in {
+  from {
+    opacity: 0.45;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes request-edge-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+@media (max-width: 760px) {
+  .request-pipeline button {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-inline: 1px;
+    text-align: center;
+  }
+
+  .request-pipeline-icon {
+    grid-row: auto;
+  }
+
+  .request-pipeline strong {
+    font-size: 10px;
+  }
+
+  .request-pipeline small {
+    font-size: 9px;
+  }
+}
