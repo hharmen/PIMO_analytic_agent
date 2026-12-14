@@ -34,6 +34,7 @@ export default function App() {
   // доступ к агенту из /auth/me: отдельно от user, чтобы не пересоздавать объект пользователя
   const [access, setAccess] = useState(null)
   const [chats, setChats] = useState([])
+  const [chatsOpen, setChatsOpen] = useState(false)
   const [chat, setChat] = useState(null)
   const [messages, setMessages] = useState([])
   const [checks, setChecks] = useState([])
@@ -43,6 +44,12 @@ export default function App() {
   const lock = useRef(false)
   const drafts = useRef({})
   const authEpoch = useRef(0)
+  const chatsToggle = useRef(null)
+
+  const closeChats = useCallback(() => {
+    setChatsOpen(false)
+    chatsToggle.current?.focus({ preventScroll: true })
+  }, [])
 
   function updateText(nextText) {
     drafts.current[chat?.id || 'new'] = nextText
@@ -228,6 +235,7 @@ export default function App() {
 
   function startNew() {
     if (lock.current) return
+    closeChats()
     resetChat(); setText(''); setAttachedFile(null); setError(''); setDeleteId(null)
     navigate('input')
   }
@@ -313,6 +321,8 @@ export default function App() {
   }
 
   function selectChat(selected) {
+    if (lock.current) return
+    closeChats()
     if (selected.id === chat?.id) { navigate('chat'); return }
     action('load', async () => { await loadChat(selected); setText(drafts.current[selected.id] || ''); setAttachedFile(null); setDeleteId(null); navigate('chat') })
   }
@@ -334,14 +344,45 @@ export default function App() {
   const screen = busy === 'send' ? (messages.length ? 'chat' : 'analysis') : route
   const workspace = screen !== 'landing' && screen !== 'admin' && Boolean(user)
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
+  useEffect(() => {
+    if (!workspace) {
+      setChatsOpen(false)
+      return
+    }
+    if (!chatsOpen) return
+
+    function dismissChats(event) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      closeChats()
+    }
+
+    document.addEventListener('keydown', dismissChats)
+    return () => document.removeEventListener('keydown', dismissChats)
+  }, [workspace, chatsOpen, closeChats])
+
   return (
     <div className="app">
       <Header route={screen} onNavigate={(next) => { if (!lock.current) navigate(next) }} />
-      {user && <div className="account-bar container"><span>{user.email}</span>{accessLabel(access) && <span className={`access-label${accessProblem(access) ? ' is-problem' : ''}`}>{accessLabel(access)}</span>}{user.is_admin && <button className="link-btn" type="button" disabled={Boolean(busy)} onClick={() => navigate(screen === 'admin' ? (chat ? 'chat' : 'input') : 'admin')}>{screen === 'admin' ? 'К моим чатам' : 'Админ-панель'}</button>}<button className="link-btn" type="button" onClick={logout} disabled={Boolean(busy)}>Выйти</button></div>}
+      {user && (
+        <div className="account-bar container">
+          {ready && workspace && (
+            <button type="button" ref={chatsToggle} className="link-btn chat-panel-toggle" aria-expanded={chatsOpen} aria-controls="chat-sidebar" onClick={() => setChatsOpen((open) => !open)}>
+              Мои чаты
+            </button>
+          )}
+          <div className="account-actions">
+            <span>{user.email}</span>
+            {accessLabel(access) && <span className={`access-label${accessProblem(access) ? ' is-problem' : ''}`}>{accessLabel(access)}</span>}
+            {user.is_admin && <button className="link-btn" type="button" disabled={Boolean(busy)} onClick={() => navigate(screen === 'admin' ? (chat ? 'chat' : 'input') : 'admin')}>{screen === 'admin' ? 'К моим чатам' : 'Админ-панель'}</button>}
+            <button className="link-btn" type="button" onClick={logout} disabled={Boolean(busy)}>Выйти</button>
+          </div>
+        </div>
+      )}
       {error && <div className="error-message container" role="alert">{error}</div>}
       {!ready ? <main className="flow container" role="status">Восстанавливаем сессию…</main> : <>
-        <div className={workspace ? 'workspace container' : 'screen-shell'}>
-        {workspace && <ChatSidebar chats={chats} currentId={chat?.id} onSelect={selectChat} onNew={startNew} onRefresh={refreshChats} disabled={Boolean(busy)} loading={busy === 'load'} />}
+        <div className={workspace ? `workspace container${chatsOpen ? ' is-chats-open' : ''}` : 'screen-shell'}>
+        {workspace && <ChatSidebar open={chatsOpen} chats={chats} currentId={chat?.id} onSelect={selectChat} onNew={startNew} onRefresh={refreshChats} disabled={Boolean(busy)} loading={busy === 'load'} />}
         <main className={`screen screen-${screen} is-enter`}>
           {busy === 'load' && <p className="workspace-loading" role="status">Загружаем историю…</p>}
           {screen === 'landing' ? <Landing onStart={() => navigate('input')} />

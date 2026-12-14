@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="222" viewBox="0 0 880 222" role="img" aria-labelledby="flow-title flow-description">
+  <title id="flow-title">От требования к вердикту</title>
+  <desc id="flow-description">Требование об обязательном одобрении становится запретом состояния Executed при approved = false. TLC находит переход из Created в Executed в обход одобрения.</desc>
+
+  <rect x=".5" y=".5" width="879" height="221" rx="19" fill="#f3eee6" stroke="#ddd4c6"/>
+  <rect x="24.5" y="24.5" width="251" height="173" rx="12" fill="#fbf9f5" stroke="#ddd4c6"/>
+  <rect x="314.5" y="24.5" width="251" height="173" rx="12" fill="#d3d9e6" stroke="#b6bfd4"/>
+  <rect x="604.5" y="24.5" width="251" height="173" rx="12" fill="#8e2c2c" stroke="#742222"/>
+
+  <g fill="none" stroke="#8e2c2c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M286 111h17m-5-5 5 5-5 5"/>
+    <path d="M576 111h17m-5-5 5 5-5 5"/>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1.2">
+    <text x="44" y="54" fill="#8e2c2c">ТРЕБОВАНИЕ</text>
+    <text x="334" y="54" fill="#262d44">МОДЕЛЬ · LLM</text>
+    <text x="624" y="54" fill="#f3eee6">ПРОВЕРКА · TLC</text>
+  </g>
+  <path d="M44 70H256" stroke="#ddd4c6"/>
+  <path d="M334 70H546" stroke="#a8b2ca"/>
+  <path d="M624 70H836" stroke="#f3eee6" opacity=".36"/>
+
+  <g font-family="Jost, Avenir Next, Arial, sans-serif" font-size="20" font-weight="500">
+    <text x="44" y="103" fill="#1d1a17">
+      <tspan x="44">Исполнение только</tspan>
+      <tspan x="44" dy="27">после одобрения</tspan>
+    </text>
+    <text x="334" y="103" fill="#262d44">Запретное состояние</text>
+    <text x="624" y="103" fill="#fbf9f5">Свойство нарушено</text>
+  </g>
+  <g font-family="ui-monospace, Menlo, Consolas, monospace" font-size="15">
+    <text x="334" y="135" fill="#262d44">
+      <tspan x="334">status = Executed</tspan>
+      <tspan x="334" dy="24">approved = false</tspan>
+    </text>
+    <text x="624" y="135" fill="#fbf9f5">Created → Executed</text>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" font-size="13">
+    <text x="44" y="173" fill="#5a534b">REQ-2</text>
+    <text x="624" y="173" fill="#f3eee6">Обход одобрения</text>
+  </g>
+</svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="340" viewBox="0 0 880 340" role="img" aria-labelledby="cover-title cover-description">
+  <title id="cover-title">PIMO — проверка логики требований</title>
+  <desc id="cover-description">Обложка в оформлении интерфейса PIMO. Справа показан контрпример: заявка перешла из состояния «Создана» в «Исполнена» без одобрения.</desc>
+
+  <rect x=".5" y=".5" width="879" height="339" rx="22" fill="#f3eee6" stroke="#ddd4c6"/>
+  <rect x="34" y="29" width="28" height="28" rx="6" fill="#8e2c2c"/>
+  <circle cx="48" cy="43" r="7" stroke="#f3eee6" stroke-width="1.5" fill="none"/>
+  <circle cx="48" cy="43" r="2.2" fill="#f3eee6"/>
+  <text x="73" y="49" fill="#1d1a17" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="3">PIMO</text>
+  <path d="M34 77H846" stroke="#c9bdab"/>
+
+  <g font-family="Jost, Avenir Next, Arial, sans-serif" font-size="47" font-weight="400" letter-spacing="-.8" fill="#1d1a17">
+    <text x="34" y="135">НАЙДИТЕ ОШИБКИ</text>
+    <text x="34" y="184">В ТРЕБОВАНИЯХ</text>
+    <text x="34" y="233" fill="#8e2c2c">ДО РАЗРАБОТКИ</text>
+  </g>
+  <path d="M34 275H58" stroke="#8e2c2c" stroke-width="2"/>
+  <text x="68" y="280" fill="#5a534b" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" letter-spacing=".25">Проверка логики требований</text>
+
+  <rect x="550" y="105" width="296" height="196" rx="15" fill="#b6bfd4"/>
+  <rect x="528" y="93" width="298" height="191" rx="15" fill="#fbf9f5" stroke="#ddd4c6"/>
+  <g font-family="Inter, Arial, sans-serif" fill="#1d1a17">
+    <circle cx="552" cy="119" r="3.5" fill="#8e2c2c"/>
+    <text x="564" y="124" fill="#5a534b" font-size="13">Контрпример TLC</text>
+    <path d="M549 137H805" stroke="#ddd4c6"/>
+
+    <rect x="548" y="154" width="99" height="34" rx="6" fill="#f3eee6" stroke="#ddd4c6"/>
+    <text x="597.5" y="176" text-anchor="middle" font-size="14">Создана</text>
+    <path d="M654 171H683m-5-5 5 5-5 5" fill="none" stroke="#8e2c2c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="692" y="154" width="114" height="34" rx="6" fill="#f1e1dc" stroke="#8e2c2c"/>
+    <text x="749" y="176" text-anchor="middle" fill="#8e2c2c" font-size="14">Исполнена</text>
+
+    <text x="549" y="220" font-size="15" font-weight="600">Исполнение без одобрения</text>
+    <text x="549" y="242" fill="#5a534b" font-size="13">REQ-2 · свойство нарушено</text>
+  </g>
+</svg>

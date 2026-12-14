@@ -90,6 +90,8 @@ def test_chat_lifecycle_and_messages(client):
     body = r.json()
     assert body["user_message"]["role"] == "user"
     assert body["assistant_message"]["role"] == "assistant"
+    assert body["assistant_message"]["reply_to_id"] == body["user_message"]["id"]
+    assert body["user_message"]["analysis_trace"]["attempts"] == []
     assert body["check_run"] is None
 
     msgs = client.get(f"/chats/{chat['id']}/messages", headers=h).json()
@@ -132,13 +134,20 @@ def test_agent_crash_keeps_user_message(client, monkeypatch):
     monkeypatch.setattr(chats_router, "run_agent", boom)
     r = client.post(f"/chats/{chat['id']}/messages", headers=h, json={"content": "привет"})
     assert r.status_code == 500
-    assert [m["role"] for m in client.get(f"/chats/{chat['id']}/messages", headers=h).json()] == ["user"]
+    messages = client.get(f"/chats/{chat['id']}/messages", headers=h).json()
+    assert [m["role"] for m in messages] == ["user"]
+    assert messages[0]["analysis_trace"]["failed"] is True
 
 
 def test_agent_check_result_is_saved(client, monkeypatch):
     h = register_and_login(client, uniq())
     chat = client.post("/chats", headers=h).json()
-    fake = AgentReply(text="Нашёл проблему", model={"variables": []}, check_result={"status": "PROPERTY_VIOLATED"})
+    model = {"variables": []}
+    result = {"status": "PROPERTY_VIOLATED"}
+    fake = AgentReply(
+        text="Нашёл проблему", model=model, check_result=result, usage={"llm_calls": 2},
+        attempts=[{"model": model, "result": result, "tool_result": result}],
+    )
     seen = {}
 
     def fake_agent(history):
@@ -149,6 +158,11 @@ def test_agent_check_result_is_saved(client, monkeypatch):
     body = client.post(f"/chats/{chat['id']}/messages", headers=h, json={"content": "текст"}).json()
     assert seen["history"] == [{"role": "user", "content": "текст"}]  # агент видит новое сообщение последним
     assert body["check_run"]["status"] == "PROPERTY_VIOLATED"
+    trace = body["user_message"]["analysis_trace"]
+    assert trace["llm_calls"] == 2 and trace["check_run_id"] == body["check_run"]["id"]
+    assert trace["attempts"] == fake.attempts
+    messages = client.get(f"/chats/{chat['id']}/messages", headers=h).json()
+    assert messages == [body["user_message"], body["assistant_message"]]
     assert len(client.get(f"/chats/{chat['id']}/checks", headers=h).json()) == 1
 
 

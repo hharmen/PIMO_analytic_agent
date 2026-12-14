@@ -30,6 +30,19 @@ class MessageCreate(BaseModel):
         return value
 
 
+class AnalysisAttempt(BaseModel):
+    model: dict[str, Any] | None = None
+    result: dict[str, Any] | None = None
+    tool_result: dict[str, Any]
+
+
+class AnalysisTrace(BaseModel):
+    llm_calls: int
+    attempts: list[AnalysisAttempt]
+    check_run_id: int | None = None
+    failed: bool = False
+
+
 class MessageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -37,6 +50,8 @@ class MessageOut(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     file: "MessageFile | None" = Field(None, description="Файл, из которого взят текст; null, если текст набран вручную")
+    reply_to_id: int | None = None
+    analysis_trace: AnalysisTrace | None = None
     created_at: datetime
 
 

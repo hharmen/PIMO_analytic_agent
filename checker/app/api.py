@@ -29,7 +29,9 @@ EXAMPLE_PATH = Path(__file__).resolve().parent.parent / "examples" / "model_brok
 @app.post("/check", response_model=CheckResult, response_model_exclude_none=True)
 def check(request: CheckRequest) -> CheckResult:
     with _tlc_slots:
-        return check_behavior(request.model, request.property_ids, request.timeout_seconds)
+        return check_behavior(
+            request.model, request.property_ids, request.timeout_seconds, include_artifacts=request.include_artifacts,
+        )
 
 
 @app.get("/health")

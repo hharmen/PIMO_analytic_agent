@@ -31,7 +31,7 @@ def get_db() -> Iterator[Session]:
 def create_tables() -> None:
 
     from app.db import models
-    from app.db.migrations import add_message_file_link, add_user_access_flags, add_user_agent_access
+    from app.db.migrations import add_message_file_link, add_message_trace, add_user_access_flags, add_user_agent_access
 
     with engine.begin() as connection:
         if connection.dialect.name == "postgresql":
@@ -40,4 +40,5 @@ def create_tables() -> None:
         Base.metadata.create_all(connection)
         add_user_access_flags(connection)
         add_message_file_link(connection)
+        add_message_trace(connection)
         add_user_agent_access(connection)

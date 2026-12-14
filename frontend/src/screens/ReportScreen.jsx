@@ -1,14 +1,8 @@
 import { CRITERIA, chatTitle, statusLabel } from '../data'
 import MarkdownMessage from '../components/MarkdownMessage'
 import { ArrowLeftIcon } from '../components/Icons'
-import { checksForMessage } from '../conversation'
-
-function Trace({ trace, title }) {
-  if (!trace?.steps?.length) return null
-  return <div className="trace"><h4>{title}</h4><ol>{trace.steps.map((step, index) => (
-    <li key={index}><strong>{step.number}. {step.transition || 'Начальное состояние'}</strong><pre>{JSON.stringify(step.state, null, 2)}</pre></li>
-  ))}</ol></div>
-}
+import { checksForMessage, requestForReply } from '../conversation'
+import RequestPath, { TraceSteps } from '../components/RequestPath'
 
 function Issues({ issues }) {
   if (!issues?.length) return null
@@ -35,8 +29,8 @@ function CheckRun({ run }) {
           <p>{property.message}</p>
           {property.related_requirements?.length > 0 && <div><strong>Связанные требования</strong><ul>{property.related_requirements.map((text, index) => <li key={index}>{text}</li>)}</ul></div>}
           <Issues issues={property.errors} />
-          <Trace trace={property.counterexample} title="Контрпример: путь к нарушению" />
-          <Trace trace={property.witness} title="Пример пути к цели" />
+          <TraceSteps trace={property.counterexample} title="Контрпример: путь к нарушению" />
+          <TraceSteps trace={property.witness} title="Пример пути к цели" />
           {property.statistics && <dl className="check-statistics">{Object.entries(property.statistics).filter(([, value]) => value !== null).map(([key, value]) => <div key={key}><dt>{({ states_generated: 'Сгенерировано состояний', distinct_states: 'Уникальных состояний', depth: 'Глубина' })[key] || key}</dt><dd>{value}</dd></div>)}</dl>}
           {property.engine_output && <details><summary>Вывод движка</summary><pre>{property.engine_output}</pre></details>}
         </section>
@@ -49,14 +43,15 @@ function CheckRun({ run }) {
 
 export default function ReportScreen({ chat, messages, checks, selectedMessageId, onDownloadFile, onBack, disabled }) {
   const selected = messages.find((message) => message.id === selectedMessageId)
-  const previousUser = selected?.role === 'assistant'
-    ? messages.slice(0, messages.indexOf(selected)).findLast((message) => message.role === 'user') : null
+  const previousUser = selected ? requestForReply(messages, selected) : null
   const visibleMessages = [previousUser, selected].filter(Boolean)
   const visibleChecks = selected ? checksForMessage(messages, checks, selected.id) : checks
   return (
     <div className="flow container report-detail">
       <button type="button" className="back-btn" disabled={disabled} onClick={onBack}><ArrowLeftIcon />К переписке</button>
       <div className="report-main-head"><div><span className="eyebrow">{chatTitle(chat.title)}</span><h1 className="chat-title">{selected ? (selected.role === 'assistant' ? 'Ответ агента' : 'Ваше сообщение') : 'Все проверки чата'}</h1></div></div>
+      {previousUser && <RequestPath key={selected.id} request={previousUser} reply={selected} checks={visibleChecks} />}
+      {selected?.analysis_trace?.failed && <RequestPath key={selected.id} request={selected} checks={[]} />}
       <div className={`conversation-layout ${!selected || selected.role === 'user' ? 'single-column' : ''}`}>
         {selected && <section aria-label="Полный текст сообщения" className="conversation">
           {visibleMessages.map((message) => <article className={`message message-${message.role}`} key={message.id}>
